@@ -203,6 +203,35 @@ PostgreSQL arranca vacío. **Las tablas las crea el propio backend al iniciar**,
 - Para empezar con la base desde cero (se pierden los datos locales): `podman compose down -v` y volver a levantar.
 - Cómo cambiar la base y las reglas de las migraciones: ver la sección *Base de datos y migraciones* de [`CLAUDE.md`](CLAUDE.md).
 
+## Despliegue en la nube (Cloud Run + Supabase)
+
+La demo corre en **Google Cloud Run** (región `southamerica-east1`) con la base en **Supabase** (PostgreSQL). Son dos servicios, construidos con los mismos `Containerfile` que usa compose:
+
+| Servicio | Imagen | Configuración |
+|---|---|---|
+| `mediturno-api` | `backend/` | puerto 8080, 1 CPU, 1 GiB, **mínimo y máximo 1 instancia**, facturación basada en instancias, aumento de CPU al inicio |
+| `mediturno-web` | `frontend/` | puerto 80, 512 MiB, mínimo 0 instancias, variable `BACKEND_URL` |
+
+- **Por qué la API tiene siempre una instancia, y solo una:** las tareas programadas (ocurrencias, vencimientos, recordatorios) corren dentro del backend; si la instancia se apaga no corren, y con dos los recordatorios podrían duplicarse (ver *Tareas programadas* en `CLAUDE.md`).
+- **La web le pasa `/api` a la API** con Nginx: `frontend/nginx.conf.template` usa `BACKEND_URL`. En compose vale `http://backend:8080` (lo define el `Containerfile`); en Cloud Run es la URL del servicio de la API, sin `/api` ni barra final (`https://mediturno-api-xxxx.southamerica-east1.run.app`).
+- **Variables de la API** (las mismas de la tabla de arriba): `DB_HOST`, `DB_PORT` (`5432`), `DB_NAME` (`postgres`) y `DB_USER` salen de Supabase → *Connect* → **Session pooler** (no el *Transaction pooler*, que rompe las consultas preparadas). Además `FIREBASE_CREDENCIALES=/secrets/firebase-clave.json`, `SPRING_PROFILES_ACTIVE=dev` (carga los datos de prueba), `SPRING_JPA_SHOW_SQL=false` y las `MAIL_*` (Gmail: `smtp.gmail.com`, puerto 587, con una contraseña de aplicación).
+- **Secretos** (Secret Manager, nunca en el repositorio): `db-clave` (contraseña de la base) y `mail-clave` como variables `DB_PASSWORD` y `MAIL_CLAVE`, y `firebase-clave` montado como archivo en `/secrets/firebase-clave.json`. Los lee la cuenta de servicio del servicio, con el rol *Secret Manager Secret Accessor*.
+- **Supabase:** crear el proyecto en la región **São Paulo** (junto a Cloud Run) y desactivar la *Data API*: las tablas no tienen RLS.
+- **Firebase:** agregar el dominio de la web (`mediturno-web-xxxx.run.app`) en *Authentication → Settings → Authorized domains*; sin eso no funciona el inicio de sesión con Google.
+- **App móvil:** compilar con `EXPO_PUBLIC_API_URL` apuntando a la API (`https://mediturno-api-xxxx.southamerica-east1.run.app/api`); sin ella usa el backend local.
+- **Recargar los datos de prueba** (las fechas son relativas al día de carga): en Supabase, `DROP SCHEMA public CASCADE; CREATE SCHEMA public;` y reiniciar la API con una revisión nueva (por ejemplo, `gcloud run services update mediturno-api --region southamerica-east1 --update-env-vars RECARGA=<fecha>`).
+
+Construir y subir una imagen (Artifact Registry, repositorio `mediturno`):
+
+```powershell
+$REGISTRO = "southamerica-east1-docker.pkg.dev/<id-del-proyecto>/mediturno"
+gcloud auth print-access-token | podman login -u oauth2accesstoken --password-stdin southamerica-east1-docker.pkg.dev
+podman build -t "$REGISTRO/api:v1" backend; podman push "$REGISTRO/api:v1"
+podman build -t "$REGISTRO/web:v1" frontend; podman push "$REGISTRO/web:v1"
+```
+
+La imagen de la web no lleva la URL de la API (se pasa al desplegar con `BACKEND_URL`). Sí lleva los datos públicos de Firebase: el `Containerfile` trae los del proyecto de MeDiTurno por defecto, y para otro proyecto se pasan con `--build-arg VITE_FIREBASE_...=...`.
+
 ## Problemas frecuentes
 
 **`Cannot connect to Podman`**

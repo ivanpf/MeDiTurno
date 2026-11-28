@@ -50,5 +50,5 @@ mediturno:
     cron: "0 0 2 * * *"       # cuándo se generan las fechas de los turnos (todos los días a las 2:00)
   anuncios:
     # Límite de la imagen de un anuncio (CU-17): una por anuncio, JPG o PNG. Si se sube el tamaño, subir también
-    # spring.servlet.multipart (arriba) y client_max_body_size en frontend/nginx.conf.
+    # spring.servlet.multipart (arriba) y client_max_body_size en frontend/nginx.conf.template.
     tamano-maximo-bytes: 5242880   # 5 MB
