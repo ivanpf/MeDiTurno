@@ -8,7 +8,10 @@ import { Platform } from 'react-native';
 import { getAuth } from 'firebase/auth';
 
 const HOST = Platform.OS === 'android' ? '10.0.2.2' : 'localhost';
-export const API_BASE = __DEV__ ? `http://${HOST}:8080/api` : 'https://api.mediturno.com/api';
+// EXPO_PUBLIC_API_URL (por ejemplo, https://mediturno-api-xxxx.run.app/api) se incorpora al compilar.
+// Sin ella, en desarrollo se usa el backend local.
+export const API_BASE = process.env.EXPO_PUBLIC_API_URL
+  || (__DEV__ ? `http://${HOST}:8080/api` : 'https://api.mediturno.com/api');
 
 /**
  * @class ApiError

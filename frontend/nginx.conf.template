@@ -1,3 +1,5 @@
+# Plantilla: al arrancar, la imagen de Nginx reemplaza ${BACKEND_URL} y la copia a /etc/nginx/conf.d/default.conf.
+# BACKEND_URL vale http://backend:8080 en compose (Containerfile) y la URL de la API en Cloud Run.
 server {
     listen 80;
     server_name localhost;
@@ -8,8 +10,11 @@ server {
     client_max_body_size 7m;
 
     location /api/ {
-        proxy_pass http://backend:8080;
-        proxy_set_header Host $host;
+        proxy_pass ${BACKEND_URL};
+        # El Host tiene que ser el de la API: Cloud Run enruta por ese nombre.
+        proxy_set_header Host $proxy_host;
+        # Con https, manda el nombre del servidor en el saludo TLS (SNI), como exige Cloud Run.
+        proxy_ssl_server_name on;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;

@@ -3,7 +3,7 @@
 Sistema online de reserva de órdenes de consulta para una institución de asistencia médica. Cuatro perfiles: paciente, funcionario, médico y administrador.
 
 Monorepo: `backend/` (Spring Boot 4.1, Java 17, Maven, PostgreSQL 16), `frontend/` (React 19, Vite 8, React Router 7) y `mobile/` (app del paciente en React Native con Expo; ver «App móvil»).
-Cómo levantar el proyecto: `README.md`. Flujo con Git y Podman: `GUIA_TRABAJO_EQUIPO.md`.
+Cómo levantar el proyecto y cómo está desplegado en la nube (Cloud Run + Supabase): `README.md`. Flujo con Git y Podman: `GUIA_TRABAJO_EQUIPO.md`.
 
 ## Estado actual
 
@@ -38,7 +38,7 @@ Antes de subir cambios: `./mvnw test`, `npm run lint` y `npm run build` deben pa
 Pantalla (React) → services/api.js → /api/... → Controller → Service → Repository → PostgreSQL
 ```
 
-- En desarrollo, Vite redirige `/api` a `localhost:8080`. En contenedores lo hace Nginx. El front siempre llama a `/api/...`, nunca a una dirección completa.
+- En desarrollo, Vite redirige `/api` a `localhost:8080`. En contenedores lo hace Nginx (`frontend/nginx.conf.template`, hacia `BACKEND_URL`: `http://backend:8080` en compose, la URL de la API en Cloud Run). El front siempre llama a `/api/...`, nunca a una dirección completa.
 - El **Controller** solo recibe la petición, delega en el Service y devuelve el resultado. La lógica de negocio va en el **Service**.
 - Los errores salen con el formato `{ estado, mensaje, detalles, fecha }` (`GlobalExceptionHandler`). El front los recibe como `ApiError` desde `api.js`.
 
@@ -172,7 +172,7 @@ INSERT INTO administrador (id_usuario) SELECT id_usuario FROM usuario WHERE corr
 
 - `POST /api/anuncios` (solo funcionario) es **multipart**: la parte `datos` lleva el JSON (`AltaAnuncioDTO`: título, contenido, `fechaInicio`, `fechaFin` y `textoAlternativo`) y la parte `imagen`, el archivo (opcional). El front lo envía con `api.postForm`. El id del funcionario sale de `UsuarioActual` (por eso `publicarAnuncio(idFuncionario, datos, imagen)` recibe más parámetros que en el diseño).
 - **Vigencia:** el anuncio queda siempre `PUBLICADO` (no hay borradores). Se ve desde `fechaInicio` (hoy si falta; una fecha futura lo deja programado) hasta `fechaFin` inclusive (sin fecha, no vence). El inicio no puede ser anterior a hoy ni el fin anterior al inicio (`400`).
-- **Imagen:** como máximo **una por anuncio**, JPG o PNG (se reconoce por el contenido, no por la extensión), de hasta 5 MB (`mediturno.anuncios.tamano-maximo-bytes`). El archivo se guarda **en la base** (`imagen_anuncio.datos`, migración `V3`; una fila por anuncio) y no en disco ni como ruta, porque en Cloud Run el disco no persiste. Si se cambia el límite, también `spring.servlet.multipart` y `client_max_body_size` en `frontend/nginx.conf`.
+- **Imagen:** como máximo **una por anuncio**, JPG o PNG (se reconoce por el contenido, no por la extensión), de hasta 5 MB (`mediturno.anuncios.tamano-maximo-bytes`). El archivo se guarda **en la base** (`imagen_anuncio.datos`, migración `V3`; una fila por anuncio) y no en disco ni como ruta, porque en Cloud Run el disco no persiste. Si se cambia el límite, también `spring.servlet.multipart` y `client_max_body_size` en `frontend/nginx.conf.template`.
 - `GET /api/anuncios/imagenes/{idImagen}` (cualquier rol) devuelve el archivo; `404` si no existe o si su anuncio fue eliminado. Como un `<img>` no manda el token, el front la pide con `api.descargar` y la muestra con una URL temporal.
 - El seed (`db/datos-prueba`) trae imagen en «Horario de verano» y «Campaña de vacunación»; «Traiga su cédula» no tiene imagen ni fecha de fin (no vence). `AnuncioIntegracionTest` cubre alta, vigencia, límite, formato falso y el endpoint de imágenes.
 - **Cartelera (CU-6):** `GET /api/anuncios` (cualquier rol) devuelve los anuncios `PUBLICADO` que se ven hoy (fecha de Montevideo): desde `fechaInicio` hasta `fechaFin`, ambas inclusive; sin fecha de fin no vencen. Van del más nuevo al más viejo según `fechaPublicacion`. Cada uno trae título, contenido, fecha de publicación y, si tiene, los datos de su imagen (sin el archivo, que se pide aparte). Los programados, vencidos y eliminados no aparecen. No tiene paginación. La pantalla `CarteleraPage` muestra las tarjetas y carga la imagen con `ImagenAnuncio` (`api.descargar`). `CarteleraIntegracionTest` lo verifica.
