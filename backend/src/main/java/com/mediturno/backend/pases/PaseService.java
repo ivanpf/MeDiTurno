@@ -51,9 +51,13 @@ public class PaseService {
         this.especialidadRepository = especialidadRepository;
     }
 
-    /** CU-24. */
+    /** CU-24. El destino no puede ser la especialidad de la consulta (para eso está la reconsulta, CU-25). */
     @Transactional
     public PaseResponseDTO emitirPase(Long idMedico, Long idConsulta, EmitirPaseDTO datos) {
+        return emitir(idMedico, idConsulta, datos.especialidadDestino(), false);
+    }
+
+    private PaseResponseDTO emitir(Long idMedico, Long idConsulta, String codigoDestino, boolean mismaEspecialidad) {
         // 1. Buscar la consulta de origen
         Consulta consulta = consultaRepository.findById(idConsulta)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "La consulta no existe"));
@@ -64,7 +68,7 @@ public class PaseService {
         }
 
         // 3. Validar que la especialidad de destino exista y esté activa
-        Especialidad destino = especialidadRepository.findById(datos.especialidadDestino())
+        Especialidad destino = especialidadRepository.findById(codigoDestino)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Especialidad de destino no encontrada"));
         
         // Asumo que el estado viene como "ACTIVO" en String o Enum. Uso toString() por seguridad para evitar conflictos.
@@ -74,6 +78,15 @@ public class PaseService {
 
         // 4. Determinar especialidad de origen navegando el modelo
         Especialidad especialidadOrigen = consulta.getReserva().getOcurrenciaTurno().getTurnoSemanal().getEspecialidad();
+
+        if (!mismaEspecialidad && destino.getCodigo().equals(especialidadOrigen.getCodigo())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "La especialidad de destino debe ser distinta de la especialidad de la consulta. Para volver a la misma use la reconsulta");
+        }
+        if (tienePaseVigente(consulta.getPaciente().getIdUsuario(), destino.getCodigo())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "El paciente ya tiene un pase vigente a esa especialidad");
+        }
 
         // 5. Crear el Pase utilizando el 'reloj' del equipo para la fecha
         LocalDateTime ahora = LocalDateTime.now(reloj);
@@ -114,7 +127,7 @@ public class PaseService {
         Consulta consulta = consultaRepository.findById(idConsulta)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "La consulta no existe"));
         String especialidad = consulta.getReserva().getOcurrenciaTurno().getTurnoSemanal().getEspecialidad().getCodigo();
-        return emitirPase(idMedico, idConsulta, new EmitirPaseDTO(especialidad));
+        return emitir(idMedico, idConsulta, especialidad, true);
     }
 
     /** CU-27. Devuelve únicamente los pases emitidos por el médico autenticado. */

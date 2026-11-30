@@ -82,6 +82,27 @@ class EmisionPaseTest {
     }
 
     @Test
+    void noEmiteUnPaseALaMismaEspecialidadDeLaConsulta() {
+        origen.setEstado(EstadoActivacion.ACTIVO);
+        when(especialidades.findById("CARD")).thenReturn(Optional.of(origen));
+        var error = assertThrows(ResponseStatusException.class,
+            () -> servicio.emitirPase(2L, 10L, new EmitirPaseDTO("CARD")));
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        verify(pases, never()).save(any());
+    }
+
+    @Test
+    void noEmiteUnPaseSiYaHayUnoVigenteALaMismaEspecialidad() {
+        when(consulta.getPaciente().getIdUsuario()).thenReturn(7L);
+        when(pases.buscarPorPacienteEspecialidadYEstado(eq(7L), eq("TRAU"), eq(EstadoPase.VIGENTE), any(), any()))
+            .thenReturn(java.util.List.of(new Pase()));
+        var error = assertThrows(ResponseStatusException.class,
+            () -> servicio.emitirPase(2L, 10L, new EmitirPaseDTO("TRAU")));
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        verify(pases, never()).save(any());
+    }
+
+    @Test
     void laReconsultaEsUnPaseALaMismaEspecialidadDeLaConsulta() {
         origen.setEstado(EstadoActivacion.ACTIVO);
         when(especialidades.findById("CARD")).thenReturn(Optional.of(origen));
