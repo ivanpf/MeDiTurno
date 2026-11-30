@@ -5,7 +5,7 @@ import { fecha } from '../../utils/formatos'
 
 const FILTROS_VACIOS = { texto: '', fechaDesde: '', fechaHasta: '', codigoEspecialidad: '', estado: '', orden: 'recientes' }
 
-// El estado guardado puede seguir en VIGENTE después de los 60 días: se muestra como vencido si la vigencia ya pasó.
+// La tarea programada pasa a VENCIDO los pases de más de 60 días; esto cubre el intervalo entre una corrida y la siguiente.
 function estadoVisible(pase) {
   if (pase.paseEstado === 'VIGENTE' && new Date(pase.fechaVigenciaCalculada) < new Date()) return 'Vencido'
   return { VIGENTE: 'Vigente', USADO: 'Usado', VENCIDO: 'Vencido' }[pase.paseEstado] ?? pase.paseEstado
@@ -99,7 +99,6 @@ export default function PasesEmitidosPage() {
             <select name="estado" value={filtros.estado} onChange={cambiarFiltro}>
               <option value="">Todos</option>
               <option value="VIGENTE">Vigente</option>
-              <option value="USADO">Usado</option>
               <option value="VENCIDO">Vencido</option>
             </select>
           </label>

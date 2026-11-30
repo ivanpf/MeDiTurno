@@ -57,6 +57,24 @@ class BusquedaPasesEmitidosTest {
     }
 
     @Test
+    void unPaseVigenteConMasDeSesentaDiasSeListaComoVencido() {
+        Pase pase = paseDePrueba(LocalDateTime.now().minusDays(61));
+        when(pases.findAll(ArgumentMatchers.<Specification<Pase>>any(), ArgumentMatchers.any(Sort.class)))
+            .thenReturn(List.of(pase));
+
+        assertEquals(EstadoPase.VENCIDO, servicio.buscarPasesEmitidos(2L, CriteriosBusquedaDTO.vacio()).get(0).paseEstado());
+    }
+
+    @Test
+    void laTareaVenceLosPasesEmitidosHaceMasDeSesentaDias() {
+        when(pases.vencerEmitidosAntesDe(ArgumentMatchers.any())).thenReturn(3);
+
+        assertEquals(3, servicio.marcarVencidos());
+        verify(pases).vencerEmitidosAntesDe(ArgumentMatchers.argThat(limite ->
+            limite.isBefore(LocalDateTime.now().minusDays(59)) && limite.isAfter(LocalDateTime.now().minusDays(61))));
+    }
+
+    @Test
     void rechazaUnRangoDeFechasInvertido() {
         CriteriosBusquedaDTO criterios = new CriteriosBusquedaDTO(null, null, null, null, null, null, null,
             LocalDate.of(2026, 10, 24), LocalDate.of(2026, 10, 23));

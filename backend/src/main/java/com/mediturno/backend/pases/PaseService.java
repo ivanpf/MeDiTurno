@@ -148,6 +148,8 @@ public class PaseService {
             : criterios.fechaHasta().atTime(23, 59, 59, 999_999_999);
         String codigoEspecialidad = criterios.codigoEspecialidad() == null || criterios.codigoEspecialidad().isBlank()
             ? null : criterios.codigoEspecialidad().trim();
+        // Un pase VIGENTE con más de 60 días es un pase vencido aunque la tarea programada todavía no lo haya marcado.
+        LocalDateTime limiteVigencia = LocalDateTime.now(reloj).minusDays(VigenciaPase.MAXIMA.getDias());
         Sort.Direction direccion = Boolean.FALSE.equals(criterios.descendente()) ? Sort.Direction.ASC : Sort.Direction.DESC;
 
         Specification<Pase> filtros = (pase, consulta, cb) -> {
@@ -162,7 +164,14 @@ public class PaseService {
             if (codigoEspecialidad != null) {
                 condiciones.add(cb.equal(pase.get("especialidadDestino").get("codigo"), codigoEspecialidad));
             }
-            if (estado != null) {
+            if (estado == EstadoPase.VIGENTE) {
+                condiciones.add(cb.equal(pase.get("paseEstado"), EstadoPase.VIGENTE));
+                condiciones.add(cb.greaterThanOrEqualTo(pase.get("fechaEmision"), limiteVigencia));
+            } else if (estado == EstadoPase.VENCIDO) {
+                condiciones.add(cb.or(cb.equal(pase.get("paseEstado"), EstadoPase.VENCIDO),
+                    cb.and(cb.equal(pase.get("paseEstado"), EstadoPase.VIGENTE),
+                        cb.lessThan(pase.get("fechaEmision"), limiteVigencia))));
+            } else if (estado != null) {
                 condiciones.add(cb.equal(pase.get("paseEstado"), estado));
             }
             Predicate textoPaciente = FiltrosBusqueda.coincidenciasDePersona(pase.join("paciente"), cb, criterios.texto());
@@ -179,10 +188,19 @@ public class PaseService {
             .toList();
     }
 
+    /** Tarea programada: los pases VIGENTE con más de 60 días pasan a VENCIDO. Devuelve cuántos. Es segura de repetir. */
+    @Transactional
+    public int marcarVencidos() {
+        return paseRepository.vencerEmitidosAntesDe(LocalDateTime.now(reloj).minusDays(VigenciaPase.MAXIMA.getDias()));
+    }
+
     private PaseResponseDTO convertirAPaseResponseDTO(Pase pase) {
+        LocalDateTime vencimiento = VigenciaPase.MAXIMA.vencimiento(pase.getFechaEmision());
+        EstadoPase estado = pase.getPaseEstado() == EstadoPase.VIGENTE && vencimiento.isBefore(LocalDateTime.now(reloj))
+            ? EstadoPase.VENCIDO : pase.getPaseEstado();
         return new PaseResponseDTO(pase.getIdPase(), pase.getConsulta().getIdConsulta(),
             pase.getEspecialidadOrigen().getCodigo(), pase.getEspecialidadDestino().getCodigo(),
-            pase.getFechaEmision(), VigenciaPase.MAXIMA.vencimiento(pase.getFechaEmision()), pase.getPaseEstado(),
+            pase.getFechaEmision(), vencimiento, estado,
             pase.getPaciente().nombreCompleto());
     }
 

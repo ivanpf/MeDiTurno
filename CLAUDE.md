@@ -231,7 +231,7 @@ Especialidades (CU-28 a CU-30 y CU-43), consultorios (CU-37 a CU-39 y CU-47) pac
 ### Pases emitidos (CU-27)
 
 - `GET /api/pases` (solo médico) lista **solo los pases emitidos por el médico con sesión**, con filtros opcionales: `texto` (nombre o cédula del paciente), `fechaDesde` y `fechaHasta` (sobre la fecha de emisión, inclusive), `codigoEspecialidad` (destino) y `estado` (`VIGENTE`, `USADO` o `VENCIDO`). Ordena por fecha de emisión, de más reciente a más antigua por defecto (`descendente=false` lo invierte). Rango invertido, estado u orden inválidos: `400`. `PaseResponseDTO` trae los códigos de las especialidades y la fecha de vencimiento calculada (60 días), sin el nombre del paciente.
-- Pantalla: `features/pases/PasesEmitidosPage.jsx` (filtros, tabla y los nombres de las especialidades desde `GET /api/especialidades`). El estado guardado puede seguir en `VIGENTE` pasados los 60 días (nada lo actualiza): la pantalla lo muestra como «Vencido» según la fecha de vencimiento, pero el filtro por estado usa el valor guardado. Backend integrado desde `feature/cu27BusquedaYListadoDePasesMediosEmitidos`. Tests: `BusquedaPasesEmitidosTest`.
+- Pantalla: `features/pases/PasesEmitidosPage.jsx` (filtros, tabla y los nombres de las especialidades desde `GET /api/especialidades`). Una tarea programada (`PaseService.marcarVencidos`, cada 15 minutos, `mediturno.pases.vencimiento.cron`) pasa a `VENCIDO` los pases `VIGENTE` de más de 60 días; entre corridas, el filtro por estado y el estado que devuelve el listado también se calculan con la fecha de vencimiento, así que la columna y el filtro coinciden. Backend integrado desde `feature/cu27BusquedaYListadoDePasesMediosEmitidos`. Tests: `BusquedaPasesEmitidosTest`.
 
 ### Reconsulta (CU-25)
 
