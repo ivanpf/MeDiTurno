@@ -11,6 +11,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import com.mediturno.backend.notificaciones.RecordatoriosService;
+import com.mediturno.backend.pases.PaseService;
 import com.mediturno.backend.reservas.ReservasVencidasService;
 import com.mediturno.backend.turnos.ActualizadorEstadosPorSuspensionService;
 import com.mediturno.backend.turnos.DisponibilidadService;
@@ -31,16 +32,18 @@ public class TareasProgramadas {
     private final ActualizadorEstadosPorSuspensionService actualizadorEstadosPorSuspensionService;
     private final ReservasVencidasService reservasVencidasService;
     private final RecordatoriosService recordatoriosService;
+    private final PaseService paseService;
     private final Clock reloj;
 
     public TareasProgramadas(GeneradorOcurrenciasService generadorOcurrenciasService, DisponibilidadService disponibilidadService,
             ActualizadorEstadosPorSuspensionService actualizadorEstadosPorSuspensionService,
-            ReservasVencidasService reservasVencidasService, RecordatoriosService recordatoriosService, Clock reloj) {
+            ReservasVencidasService reservasVencidasService, RecordatoriosService recordatoriosService, PaseService paseService, Clock reloj) {
         this.generadorOcurrenciasService = generadorOcurrenciasService;
         this.disponibilidadService = disponibilidadService;
         this.actualizadorEstadosPorSuspensionService = actualizadorEstadosPorSuspensionService;
         this.reservasVencidasService = reservasVencidasService;
         this.recordatoriosService = recordatoriosService;
+        this.paseService = paseService;
         this.reloj = reloj;
     }
 
@@ -51,6 +54,19 @@ public class TareasProgramadas {
             reservasVencidasService.marcarVencidas();
         } catch (RuntimeException e) {
             log.error("Falló el vencimiento de reservas: {}", e.getMessage(), e);
+        }
+    }
+
+    /** Cada 15 minutos (configurable con mediturno.pases.vencimiento.cron): los pases con más de 60 días pasan a VENCIDO. */
+    @Scheduled(cron = "${mediturno.pases.vencimiento.cron:0 */15 * * * *}")
+    public void marcarPasesVencidos() {
+        try {
+            int vencidos = paseService.marcarVencidos();
+            if (vencidos > 0) {
+                log.info("Pases vencidos: {}", vencidos);
+            }
+        } catch (RuntimeException e) {
+            log.error("Falló el vencimiento de pases: {}", e.getMessage(), e);
         }
     }
 

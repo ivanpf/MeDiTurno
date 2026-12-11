@@ -28,13 +28,14 @@ export default function EmitirPasePage() {
     if (!consulta?.idConsulta) return () => { vigente = false }
     api.get('/especialidades')
       .then((lista) => {
-        if (vigente) setEspecialidades(lista.filter((item) => item.estado === 'ACTIVO')
+        if (vigente) setEspecialidades(lista.filter((item) => item.estado === 'ACTIVO'
+          && item.nombre.toLowerCase() !== consulta.especialidad?.toLowerCase())
           .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')))
       })
       .catch((err) => { if (vigente) setErrorCarga(comoError(err)) })
       .finally(() => { if (vigente) setCargando(false) })
     return () => { vigente = false }
-  }, [consulta?.idConsulta, intento])
+  }, [consulta?.idConsulta, consulta?.especialidad, intento])
 
   if (!consulta?.idConsulta) {
     return <section className="panel">

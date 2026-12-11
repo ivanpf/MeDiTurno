@@ -3,7 +3,7 @@
 Sistema online de reserva de órdenes de consulta para una institución de asistencia médica. Cuatro perfiles: paciente, funcionario, médico y administrador.
 
 Monorepo: `backend/` (Spring Boot 4.1, Java 17, Maven, PostgreSQL 16), `frontend/` (React 19, Vite 8, React Router 7) y `mobile/` (app del paciente en React Native con Expo; ver «App móvil»).
-Cómo levantar el proyecto: `README.md`. Flujo con Git y Podman: `GUIA_TRABAJO_EQUIPO.md`.
+Cómo levantar el proyecto y cómo está desplegado en la nube (Cloud Run + Supabase): `README.md`. Flujo con Git y Podman: `GUIA_TRABAJO_EQUIPO.md`.
 
 ## Rama `demo`
 
@@ -42,7 +42,7 @@ Antes de subir cambios: `./mvnw test`, `npm run lint` y `npm run build` deben pa
 Pantalla (React) → services/api.js → /api/... → Controller → Service → Repository → PostgreSQL
 ```
 
-- En desarrollo, Vite redirige `/api` a `localhost:8080`. En contenedores lo hace Nginx. El front siempre llama a `/api/...`, nunca a una dirección completa.
+- En desarrollo, Vite redirige `/api` a `localhost:8080`. En contenedores lo hace Nginx (`frontend/nginx.conf.template`, hacia `BACKEND_URL`: `http://backend:8080` en compose, la URL de la API en Cloud Run). El front siempre llama a `/api/...`, nunca a una dirección completa.
 - El **Controller** solo recibe la petición, delega en el Service y devuelve el resultado. La lógica de negocio va en el **Service**.
 - Los errores salen con el formato `{ estado, mensaje, detalles, fecha }` (`GlobalExceptionHandler`). El front los recibe como `ApiError` desde `api.js`.
 
@@ -120,6 +120,8 @@ App del paciente (Android) en React Native + Expo SDK 57 con Expo Router, JavaSc
 
 **Usuarios de prueba** (migración repetible `db/seed/R__usuarios_de_prueba.sql`, correo y contraseña en Firebase): `admin@mediturno.com`, `medico@mediturno.com`, `funcionario@mediturno.com` y `paciente@mediturno.com`, con contraseña `admin123`, `medico123`, `funcionario123` y `paciente123`.
 
+**Usuarios adicionales para la revisión** (`db/datos-prueba/R__zzz_usuarios_profesores.sql`, solo con el perfil `dev`): un funcionario, un médico y un paciente por revisor, con cuenta de Firebase creada aparte y datos de prueba alrededor del día en que se aplica (historial reciente, turnos y reservas de las semanas siguientes). Es un script separado porque `R__zz_datos_de_prueba.sql` no hace nada si la base ya tiene datos (como la de la nube), y este solo comprueba que esos usuarios no existan: se aplica una única vez sobre cualquier base que ya tenga el seed principal y no hace nada si ese seed falta. Las fechas salen del día de la carga (`v_hoy`); para refrescarlas hay que recrear la base (ver «Recargar los datos de prueba» en `README.md`).
+
 **Cambiar el proyecto de Firebase o crear otro usuario de prueba a mano:**
 
 1. Completar los cuatro datos públicos de la app web en `.env` (variables `VITE_FIREBASE_*`; ver `.env.example`).
@@ -176,7 +178,7 @@ INSERT INTO administrador (id_usuario) SELECT id_usuario FROM usuario WHERE corr
 
 - `POST /api/anuncios` (solo funcionario) es **multipart**: la parte `datos` lleva el JSON (`AltaAnuncioDTO`: título, contenido, `fechaInicio`, `fechaFin` y `textoAlternativo`) y la parte `imagen`, el archivo (opcional). El front lo envía con `api.postForm`. El id del funcionario sale de `UsuarioActual` (por eso `publicarAnuncio(idFuncionario, datos, imagen)` recibe más parámetros que en el diseño).
 - **Vigencia:** el anuncio queda siempre `PUBLICADO` (no hay borradores). Se ve desde `fechaInicio` (hoy si falta; una fecha futura lo deja programado) hasta `fechaFin` inclusive (sin fecha, no vence). El inicio no puede ser anterior a hoy ni el fin anterior al inicio (`400`).
-- **Imagen:** como máximo **una por anuncio**, JPG o PNG (se reconoce por el contenido, no por la extensión), de hasta 5 MB (`mediturno.anuncios.tamano-maximo-bytes`). El archivo se guarda **en la base** (`imagen_anuncio.datos`, migración `V3`; una fila por anuncio) y no en disco ni como ruta, porque en Cloud Run el disco no persiste. Si se cambia el límite, también `spring.servlet.multipart` y `client_max_body_size` en `frontend/nginx.conf`.
+- **Imagen:** como máximo **una por anuncio**, JPG o PNG (se reconoce por el contenido, no por la extensión), de hasta 5 MB (`mediturno.anuncios.tamano-maximo-bytes`). El archivo se guarda **en la base** (`imagen_anuncio.datos`, migración `V3`; una fila por anuncio) y no en disco ni como ruta, porque en Cloud Run el disco no persiste. Si se cambia el límite, también `spring.servlet.multipart` y `client_max_body_size` en `frontend/nginx.conf.template`.
 - `GET /api/anuncios/imagenes/{idImagen}` (cualquier rol) devuelve el archivo; `404` si no existe o si su anuncio fue eliminado. Como un `<img>` no manda el token, el front la pide con `api.descargar` y la muestra con una URL temporal.
 - El seed (`db/datos-prueba`) trae imagen en «Horario de verano» y «Campaña de vacunación»; «Traiga su cédula» no tiene imagen ni fecha de fin (no vence). `AnuncioIntegracionTest` cubre alta, vigencia, límite, formato falso y el endpoint de imágenes.
 - **Cartelera (CU-6):** `GET /api/anuncios` (cualquier rol) devuelve los anuncios `PUBLICADO` que se ven hoy (fecha de Montevideo): desde `fechaInicio` hasta `fechaFin`, ambas inclusive; sin fecha de fin no vencen. Van del más nuevo al más viejo según `fechaPublicacion`. Cada uno trae título, contenido, fecha de publicación y, si tiene, los datos de su imagen (sin el archivo, que se pide aparte). Los programados, vencidos y eliminados no aparecen. No tiene paginación. La pantalla `CarteleraPage` muestra las tarjetas y carga la imagen con `ImagenAnuncio` (`api.descargar`). `CarteleraIntegracionTest` lo verifica.
@@ -235,12 +237,12 @@ Especialidades (CU-28 a CU-30 y CU-43), consultorios (CU-37 a CU-39 y CU-47) pac
 ### Pases emitidos (CU-27)
 
 - `GET /api/pases` (solo médico) lista **solo los pases emitidos por el médico con sesión**, con filtros opcionales: `texto` (nombre o cédula del paciente), `fechaDesde` y `fechaHasta` (sobre la fecha de emisión, inclusive), `codigoEspecialidad` (destino) y `estado` (`VIGENTE`, `USADO` o `VENCIDO`). Ordena por fecha de emisión, de más reciente a más antigua por defecto (`descendente=false` lo invierte). Rango invertido, estado u orden inválidos: `400`. `PaseResponseDTO` trae los códigos de las especialidades y la fecha de vencimiento calculada (60 días), sin el nombre del paciente.
-- Pantalla: `features/pases/PasesEmitidosPage.jsx` (filtros, tabla y los nombres de las especialidades desde `GET /api/especialidades`). El estado guardado puede seguir en `VIGENTE` pasados los 60 días (nada lo actualiza): la pantalla lo muestra como «Vencido» según la fecha de vencimiento, pero el filtro por estado usa el valor guardado. Backend integrado desde `feature/cu27BusquedaYListadoDePasesMediosEmitidos`. Tests: `BusquedaPasesEmitidosTest`.
+- Pantalla: `features/pases/PasesEmitidosPage.jsx` (filtros, tabla y los nombres de las especialidades desde `GET /api/especialidades`). Una tarea programada (`PaseService.marcarVencidos`, cada 15 minutos, `mediturno.pases.vencimiento.cron`) pasa a `VENCIDO` los pases `VIGENTE` de más de 60 días; entre corridas, el filtro por estado y el estado que devuelve el listado también se calculan con la fecha de vencimiento, así que la columna y el filtro coinciden. Backend integrado desde `feature/cu27BusquedaYListadoDePasesMediosEmitidos`. Tests: `BusquedaPasesEmitidosTest`.
 
 ### Reconsulta (CU-25)
 
 - **Decisión del equipo:** una reconsulta no es una entidad aparte, es un **pase a la misma especialidad** de la consulta. Así CU-8 (reserva con pase), CU-27 (listado de pases) y la vigencia de 60 días funcionan sin cambios ni migraciones.
-- `POST /api/consultas/{idConsulta}/reconsultas` (solo médico; cuerpo vacío o `{}`) llama a `PaseService.habilitarReconsulta`, que toma la especialidad de la consulta y emite el pase con las mismas reglas de CU-24 (consulta propia: `403` si es ajena, `404` si no existe; especialidad activa; sin reserva automática). Responde `201` con `PaseResponseDTO`, con origen y destino iguales.
+- `POST /api/consultas/{idConsulta}/reconsultas` (solo médico; cuerpo vacío o `{}`) llama a `PaseService.habilitarReconsulta`, que toma la especialidad de la consulta y emite el pase con las mismas reglas de CU-24 (consulta propia: `403` si es ajena, `404` si no existe; especialidad activa; sin reserva automática). Responde `201` con `PaseResponseDTO`, con origen y destino iguales. CU-24 rechaza un destino igual al origen (`400`: para eso está la reconsulta) y, en CU-24 y CU-25, un pase igual a otro `VIGENTE` del paciente (`409`). Un pase no pasa a `USADO` al reservar (decisión del equipo: vale para varias reservas hasta que vence).
 - **Diferencia con el requerimiento:** el pase no guarda a qué médico se habilita, así que la reserva vale con cualquier médico de esa especialidad (CU-8 siempre validó el pase por especialidad, no por médico). Si se quisiera atarlo al médico, habría que agregar una columna a `pase` y ajustar `PaseService.tienePaseVigente` / `obtenerPaseParaReserva`.
 - Pantalla: no tiene una propia ni entrada de menú (ruta `soloPorEnlace`). Es un botón **«Reconsulta (especialidad)»** dentro de «Emitir pase» (`EmitirPasePage`, que se abre al terminar de registrar la consulta, CU-23): emite el pase a la misma especialidad directamente, sin elegir nada ni confirmar, para ahorrar pasos. No hay entrada de menú aparte para CU-25 (`routes.jsx` la cubre con la de CU-24). Tests: `EmisionPaseTest`.
 - Además de ese acceso, el historial de atenciones (CU-26) tiene un botón «Emitir pase» en cada atención y en su detalle; lleva a `EmitirPasePage` con esa consulta, donde también está «Reconsulta».

@@ -9,6 +9,7 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -30,4 +31,12 @@ public interface PaseRepository extends JpaRepository<Pase, Long>, JpaSpecificat
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Pase p where p.idPase = :id")
     Optional<Pase> buscarConLock(@Param("id") Long id);
+
+    /** Vencimiento: pasa a VENCIDO los pases VIGENTE emitidos antes de {@code limite} (ahora menos la vigencia). */
+    @Modifying
+    @Query("""
+        update Pase p set p.paseEstado = com.mediturno.backend.pases.model.EstadoPase.VENCIDO
+        where p.paseEstado = com.mediturno.backend.pases.model.EstadoPase.VIGENTE and p.fechaEmision < :limite
+        """)
+    int vencerEmitidosAntesDe(@Param("limite") LocalDateTime limite);
 }
