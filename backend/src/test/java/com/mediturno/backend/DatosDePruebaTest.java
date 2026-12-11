@@ -71,11 +71,11 @@ class DatosDePruebaTest {
     @Test
     void cargaLosDatosBasicosDeCadaRol() {
         assertEquals(1, contar("administrador"));
-        assertEquals(2, contar("funcionario"));
-        assertEquals(6, contar("medico"));
-        assertEquals(15, contar("paciente"));
-        assertEquals(24, contar("usuario"));
-        assertEquals(4, contar("usuario", "firebase_uid IS NOT NULL"), "solo los cuatro usuarios de prueba con Firebase tienen cuenta");
+        assertEquals(4, contar("funcionario"));
+        assertEquals(8, contar("medico"));
+        assertEquals(17, contar("paciente"));
+        assertEquals(30, contar("usuario"));
+        assertEquals(10, contar("usuario", "firebase_uid IS NOT NULL"), "solo los cuatro usuarios de prueba y los seis de los profesores tienen cuenta de Firebase");
         assertEquals(1, contar("medico m JOIN usuario u ON u.id_usuario = m.id_usuario", "u.estado = 'INACTIVO'"));
         assertEquals(1, contar("paciente p JOIN usuario u ON u.id_usuario = p.id_usuario", "u.estado = 'INACTIVO'"));
     }
@@ -85,14 +85,14 @@ class DatosDePruebaTest {
         assertEquals(6, contar("especialidad"));
         assertEquals(2, contar("especialidad", "requiere_pase"));
         assertEquals(1, contar("especialidad", "estado = 'INACTIVO'"));
-        assertEquals(5, contar("consultorio"));
+        assertEquals(7, contar("consultorio"));
         assertEquals(1, contar("consultorio", "estado = 'INACTIVO'"));
-        assertEquals(7, contar("medico_especialidad"));
+        assertEquals(11, contar("medico_especialidad"));
     }
 
     @Test
     void cargaTurnosOcurrenciasYSuspensiones() {
-        assertEquals(11, contar("turno_semanal"));
+        assertEquals(28, contar("turno_semanal"));
         assertEquals(2, contar("turno_semanal", "estado = 'SUSPENDIDO'"));
         assertEquals(1, contar("turno_semanal", "vigente_hasta IS NOT NULL"));
         assertEquals(1, contar("suspension_turno", "suspension_tipo = 'TEMPORAL'"));
@@ -207,7 +207,7 @@ class DatosDePruebaTest {
             "tres anuncios vigentes; los otros están programados, vencidos o eliminados");
         assertEquals(2, contar("imagen_anuncio", "tipo_contenido = 'image/jpeg' AND length(datos) > 8 AND substring(datos from 1 for 3) = decode('ffd8ff', 'hex')"),
             "dos anuncios con una imagen JPG válida");
-        assertEquals(11, contar("notificacion"));
+        assertEquals(21, contar("notificacion"));
         for (String tipo : new String[] {"RESERVA_CONFIRMADA", "SUSPENSION_TURNO", "CONSULTA_REGISTRADA"}) {
             assertTrue(contar("notificacion", "tipo = '" + tipo + "'") >= 1, "falta un aviso " + tipo);
         }

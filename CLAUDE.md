@@ -116,6 +116,8 @@ App del paciente (Android) en React Native + Expo SDK 57 con Expo Router, JavaSc
 
 **Usuarios de prueba** (migración repetible `db/seed/R__usuarios_de_prueba.sql`, correo y contraseña en Firebase): `admin@mediturno.com`, `medico@mediturno.com`, `funcionario@mediturno.com` y `paciente@mediturno.com`, con contraseña `admin123`, `medico123`, `funcionario123` y `paciente123`.
 
+**Usuarios adicionales para la revisión** (`db/datos-prueba/R__zzz_usuarios_profesores.sql`, solo con el perfil `dev`): un funcionario, un médico y un paciente por revisor, con cuenta de Firebase creada aparte y datos de prueba alrededor del día en que se aplica (historial reciente, turnos y reservas de las semanas siguientes). Es un script separado porque `R__zz_datos_de_prueba.sql` no hace nada si la base ya tiene datos (como la de la nube), y este solo comprueba que esos usuarios no existan: se aplica una única vez sobre cualquier base que ya tenga el seed principal y no hace nada si ese seed falta. Las fechas salen del día de la carga (`v_hoy`); para refrescarlas hay que recrear la base (ver «Recargar los datos de prueba» en `README.md`).
+
 **Cambiar el proyecto de Firebase o crear otro usuario de prueba a mano:**
 
 1. Completar los cuatro datos públicos de la app web en `.env` (variables `VITE_FIREBASE_*`; ver `.env.example`).
