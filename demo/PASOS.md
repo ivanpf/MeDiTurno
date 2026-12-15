@@ -39,15 +39,10 @@ funcionario, médico, celular, funcionario y administrador.
 | 10 | Celular · paciente | Cartelera: aparece el anuncio que quedó |
 | 11 | Celular · paciente | Reservar en el turno del médico nuevo y una segunda reserva en un turno que ya existe, de otro médico y otra especialidad. Llegan los avisos de «Reserva confirmada» |
 | 12 | Web · funcionario | Consulta de reserva: poner el número de la reserva del médico nuevo, emitir la orden, abrir el PDF y enviarla por correo (se muestra la bandeja) |
-| 13 | Web · médico nuevo | Iniciar sesión con la contraseña que llegó por correo. En «Mis pacientes», ver la orden y su estado y abrir la historia clínica (vacía). Registrar la consulta con sus datos y emitir un pase |
-| 14 | Web · médico nuevo | «Historial de atenciones»: la consulta figura como registrada y se ven sus datos. «Pases emitidos»: aparece el pase |
-| 15 | Celular · paciente | Llega el aviso de que hay información nueva en su historia clínica (y el correo). Menú «Historia clínica»: se ven los datos de la consulta |
-
-## Bloque 3 · Iván
-
-| Paso | Dónde | Qué se muestra |
-|---|---|---|
-| 16 | Web · funcionario | Suspender el turno de la segunda reserva. Al paciente le llega el aviso en el celular (también la campanita y el correo) |
+| 13 | Web · funcionario | Suspender el turno de la segunda reserva. Al paciente le llega el aviso en el celular (también la campanita y el correo) |
+| 14 | Web · médico nuevo | Iniciar sesión con la contraseña que llegó por correo. En «Mis pacientes», ver la orden y su estado y abrir la historia clínica (vacía). Registrar la consulta con sus datos y emitir un pase |
+| 15 | Web · médico nuevo | «Historial de atenciones»: la consulta figura como registrada y se ven sus datos. «Pases emitidos»: aparece el pase |
+| 16 | Celular · paciente | Llega el aviso de que hay información nueva en su historia clínica (y el correo). Menú «Historia clínica»: se ven los datos de la consulta |
 | 17 | Celular · paciente | Mis reservas: una atendida y la otra anulada |
 | 18 | Web · administrador | Los tres módulos de estadísticas: reservas por especialidad, turnos más demandados y ocupación de turnos. Cierre |
 
